@@ -318,6 +318,8 @@ const fr: TranslationKeys = {
   'agents.opencodeDesc': '75+ fournisseurs LLM',
   'agents.copilot': 'GitHub Copilot',
   'agents.copilotDesc': 'Modèles GitHub Copilot',
+  'agents.iflow': 'iFlow CLI',
+  'agents.iflowDesc': 'Modèles iFlow AI',
   'agents.mcpServer': 'Serveur MCP',
   'agents.mcpServerStart': 'Démarrer',
   'agents.mcpServerStop': 'Arrêter',

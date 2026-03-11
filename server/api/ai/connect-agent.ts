@@ -7,7 +7,7 @@ import {
 } from '../../utils/resolve-claude-agent-env'
 
 interface ConnectBody {
-  agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot'
+  agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot' | 'iflow-cli'
 }
 
 interface ConnectResult {
@@ -43,6 +43,10 @@ export default defineEventHandler(async (event) => {
 
   if (body.agent === 'copilot') {
     return connectCopilot()
+  }
+
+  if (body.agent === 'iflow-cli') {
+    return connectIFlow()
   }
 
   return { connected: false, models: [], error: `Unknown agent: ${body.agent}` } satisfies ConnectResult
@@ -286,6 +290,104 @@ function friendlyOpenCodeError(raw: string): string {
   }
   if (/not found|ENOENT/i.test(raw)) {
     return 'OpenCode CLI not found. Please install it first.'
+  }
+  if (/timed?\s*out/i.test(raw)) {
+    return 'Connection timed out. Please try again.'
+  }
+  return raw
+}
+
+/** Connect to iFlow CLI and fetch its supported models. */
+async function connectIFlow(): Promise<ConnectResult> {
+  try {
+    const { execSync } = await import('node:child_process')
+
+    // Check if iflow binary exists
+    const whichCmd = process.platform === 'win32' ? 'where iflow 2>nul' : 'which iflow 2>/dev/null || echo ""'
+    const whichResult = execSync(whichCmd, { encoding: 'utf-8', timeout: 5000 }).trim()
+    if (!whichResult) {
+      return { connected: false, models: [], notInstalled: true, error: 'iFlow CLI not found' }
+    }
+
+    // Verify iflow is responsive
+    try {
+      execSync('iflow --version 2>&1', { encoding: 'utf-8', timeout: 5000 })
+    } catch {
+      return { connected: false, models: [], error: 'iFlow CLI not responding' }
+    }
+
+    // iFlow supports multiple models based on actual CLI output
+    const models: GroupedModel[] = [
+      {
+        value: 'glm-4.7',
+        displayName: 'GLM-4.7 (推荐)',
+        description: 'GLM-4.7 recommended model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'iflow-rome-30ba3b',
+        displayName: 'iFlow-ROME-30BA3B (预览版)',
+        description: 'iFlow ROME preview model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'deepseek-v3.2',
+        displayName: 'DeepSeek-V3.2',
+        description: 'DeepSeek V3.2 model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'glm-5',
+        displayName: 'GLM-5',
+        description: 'GLM-5 model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'qwen3-coder-plus',
+        displayName: 'Qwen3-Coder-Plus',
+        description: 'Qwen3 Coder Plus model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'kimi-k2-thinking',
+        displayName: 'Kimi-K2-Thinking',
+        description: 'Kimi K2 Thinking model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'minimax-m2.5',
+        displayName: 'MiniMax-M2.5',
+        description: 'MiniMax M2.5 model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'kimi-k2.5',
+        displayName: 'Kimi-K2.5',
+        description: 'Kimi K2.5 model via iFlow',
+        provider: 'iflow' as const,
+      },
+      {
+        value: 'kimi-k2-0905',
+        displayName: 'Kimi-K2-0905',
+        description: 'Kimi K2-0905 model via iFlow',
+        provider: 'iflow' as const,
+      },
+    ]
+
+    return { connected: true, models }
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : 'Failed to connect'
+    return { connected: false, models: [], error: friendlyIFlowError(raw) }
+  }
+}
+
+/** Map iFlow CLI errors to user-friendly messages */
+function friendlyIFlowError(raw: string): string {
+  if (/not found|ENOENT/i.test(raw)) {
+    return 'iFlow CLI not found. Install it from https://github.com/iflow-ai/iflow-cli'
+  }
+  if (/not authenticated|authenticate first|auth|unauthenticated|login/i.test(raw)) {
+    return 'Not authenticated. Configure your API keys in iFlow CLI first.'
   }
   if (/timed?\s*out/i.test(raw)) {
     return 'Connection timed out. Please try again.'

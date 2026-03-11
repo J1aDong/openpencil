@@ -11,11 +11,12 @@ import ClaudeLogo from '@/components/icons/claude-logo'
 import OpenAILogo from '@/components/icons/openai-logo'
 import OpenCodeLogo from '@/components/icons/opencode-logo'
 import CopilotLogo from '@/components/icons/copilot-logo'
+import IFlowLogo from '@/components/icons/iflow-logo'
 
 /** Provider display metadata — labels/descriptions are i18n keys resolved at render time */
 const PROVIDER_META: Record<
   AIProviderType,
-  { labelKey: string; descriptionKey: string; agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot'; Icon: ComponentType<SVGProps<SVGSVGElement>> }
+  { labelKey: string; descriptionKey: string; agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot' | 'iflow-cli'; Icon: ComponentType<SVGProps<SVGSVGElement>> }
 > = {
   anthropic: {
     labelKey: 'agents.claudeCode',
@@ -41,10 +42,16 @@ const PROVIDER_META: Record<
     agent: 'copilot',
     Icon: CopilotLogo,
   },
+  iflow: {
+    labelKey: 'agents.iflow',
+    descriptionKey: 'agents.iflowDesc',
+    agent: 'iflow-cli',
+    Icon: IFlowLogo,
+  },
 }
 
 async function connectAgent(
-  agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot',
+  agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot' | 'iflow-cli',
 ): Promise<{ connected: boolean; models: GroupedModel[]; error?: string; notInstalled?: boolean }> {
   try {
     const res = await fetch('/api/ai/connect-agent', {
@@ -60,7 +67,7 @@ async function connectAgent(
 }
 
 async function installAgent(
-  agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot',
+  agent: 'claude-code' | 'codex-cli' | 'opencode' | 'copilot' | 'iflow-cli',
 ): Promise<{ success: boolean; error?: string; command?: string; docsUrl?: string }> {
   try {
     const res = await fetch('/api/ai/install-agent', {
@@ -454,6 +461,7 @@ export default function AgentSettingsDialog() {
               <ProviderRow type="openai" />
               <ProviderRow type="opencode" />
               <ProviderRow type="copilot" />
+              <ProviderRow type="iflow" />
             </div>
           </div>
 

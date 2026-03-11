@@ -313,6 +313,8 @@ const id: TranslationKeys = {
   'agents.opencodeDesc': '75+ penyedia LLM',
   'agents.copilot': 'GitHub Copilot',
   'agents.copilotDesc': 'Model GitHub Copilot',
+  'agents.iflow': 'iFlow CLI',
+  'agents.iflowDesc': 'Model iFlow AI',
   'agents.mcpServer': 'Server MCP',
   'agents.mcpServerStart': 'Mulai',
   'agents.mcpServerStop': 'Hentikan',

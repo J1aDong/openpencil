@@ -30,7 +30,7 @@ interface ChatBody {
   system: string
   messages: Array<{ role: 'user' | 'assistant'; content: string; attachments?: ChatAttachmentWire[] }>
   model?: string
-  provider?: 'anthropic' | 'openai' | 'opencode' | 'copilot'
+  provider?: 'anthropic' | 'openai' | 'opencode' | 'copilot' | 'iflow'
   thinkingMode?: 'adaptive' | 'disabled' | 'enabled'
   thinkingBudgetTokens?: number
   effort?: 'low' | 'medium' | 'high' | 'max'
@@ -88,7 +88,7 @@ export default defineEventHandler(async (event) => {
     setResponseHeaders(event, { 'Content-Type': 'application/json' })
     return { error: 'Missing model. Model fallback is disabled.' }
   }
-  if (body.provider !== 'anthropic' && body.provider !== 'openai' && body.provider !== 'opencode' && body.provider !== 'copilot') {
+  if (body.provider !== 'anthropic' && body.provider !== 'openai' && body.provider !== 'opencode' && body.provider !== 'copilot' && body.provider !== 'iflow') {
     setResponseHeaders(event, { 'Content-Type': 'application/json' })
     return { error: 'Missing or unsupported provider. Provider fallback is disabled.' }
   }
@@ -102,6 +102,7 @@ export default defineEventHandler(async (event) => {
   if (body.provider === 'anthropic') return streamViaAgentSDK(body, body.model)
   if (body.provider === 'opencode') return streamViaOpenCode(body, body.model)
   if (body.provider === 'copilot') return streamViaCopilot(body, body.model)
+  if (body.provider === 'iflow') return streamViaIFlow(body, body.model)
   return streamViaCodex(body, body.model)
 })
 
@@ -327,6 +328,92 @@ function streamViaAgentSDK(body: ChatBody, model?: string) {
         const tail = await readDebugTail(debugFile)
         const hintedContent = buildClaudeExitHint(rawContent, tail)
         const content = hintedContent ?? rawContent
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ type: 'error', content })}\n\n`),
+        )
+      } finally {
+        clearInterval(pingTimer)
+        if (attachTempDir) {
+          rm(attachTempDir, { recursive: true, force: true }).catch(() => {})
+        }
+        controller.close()
+      }
+    },
+  })
+
+  return new Response(stream)
+}
+
+/** Stream via iFlow CLI */
+function streamViaIFlow(body: ChatBody, model?: string) {
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder()
+      const pingTimer = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'ping', content: '' })}\n\n`))
+        } catch { /* stream already closed */ }
+      }, KEEPALIVE_INTERVAL_MS)
+
+      let attachTempDir: string | undefined
+      try {
+        const lastUserMsg = [...body.messages].reverse().find((m) => m.role === 'user')
+        const prompt = lastUserMsg?.content ?? ''
+
+        // Save image attachments to temp files for iFlow CLI
+        const attachments = getLastUserAttachments(body)
+        let imageFiles: string[] | undefined
+        if (attachments.length > 0) {
+          const saved = await saveAttachmentsToTempFiles(attachments)
+          attachTempDir = saved.tempDir
+          imageFiles = saved.files
+        }
+
+                const { runIFlowExec } = await import('../../utils/iflow-client')
+
+                const result = await runIFlowExec(prompt, {
+
+                  model,
+
+                  systemPrompt: body.system,
+
+                  thinkingMode: body.thinkingMode,
+
+                  thinkingBudgetTokens: body.thinkingBudgetTokens,
+
+                  effort: body.effort,
+
+                  imageFiles,
+
+                })
+
+        
+
+                        clearInterval(pingTimer)
+
+                if (result.error) {
+
+                  controller.enqueue(
+
+                    encoder.encode(`data: ${JSON.stringify({ type: 'error', content: result.error }) }\n\n`),
+
+                  )
+
+                  return
+
+                }
+
+        if (result.text) {
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ type: 'text', content: result.text })}\n\n`),
+          )
+        }
+
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ type: 'done', content: '' })}\n\n`),
+        )
+      } catch (error) {
+        const content = error instanceof Error ? error.message : 'Unknown error'
         controller.enqueue(
           encoder.encode(`data: ${JSON.stringify({ type: 'error', content })}\n\n`),
         )

@@ -10,7 +10,7 @@ interface GenerateBody {
   system: string
   message: string
   model?: string
-  provider?: 'anthropic' | 'openai' | 'opencode'
+  provider?: 'anthropic' | 'openai' | 'opencode' | 'iflow'
   thinkingMode?: 'adaptive' | 'disabled' | 'enabled'
   thinkingBudgetTokens?: number
   effort?: 'low' | 'medium' | 'high' | 'max'
@@ -45,6 +45,9 @@ export default defineEventHandler(async (event) => {
   }
   if (body.provider === 'openai') {
     return generateViaCodex(body, body.model)
+  }
+  if (body.provider === 'iflow') {
+    return generateViaIFlow(body, body.model)
   }
   return { error: 'Missing or unsupported provider. Provider fallback is disabled.' }
 })
@@ -105,6 +108,18 @@ async function generateViaAgentSDK(body: GenerateBody, model?: string): Promise<
 
 async function generateViaCodex(body: GenerateBody, model?: string): Promise<{ text?: string; error?: string }> {
   const result = await runCodexExec(body.message, {
+    model,
+    systemPrompt: body.system,
+    thinkingMode: body.thinkingMode,
+    thinkingBudgetTokens: body.thinkingBudgetTokens,
+    effort: body.effort,
+  })
+  return result.error ? { error: result.error } : { text: result.text ?? '' }
+}
+
+async function generateViaIFlow(body: GenerateBody, model?: string): Promise<{ text?: string; error?: string }> {
+  const { runIFlowExec } = await import('../../utils/iflow-client')
+  const result = await runIFlowExec(body.message, {
     model,
     systemPrompt: body.system,
     thinkingMode: body.thinkingMode,

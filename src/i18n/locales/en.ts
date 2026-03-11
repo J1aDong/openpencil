@@ -311,6 +311,8 @@ const en = {
   'agents.opencodeDesc': '75+ LLM providers',
   'agents.copilot': 'GitHub Copilot',
   'agents.copilotDesc': 'GitHub Copilot models',
+  'agents.iflow': 'iFlow CLI',
+  'agents.iflowDesc': 'iFlow AI models',
   'agents.mcpServer': 'MCP Server',
   'agents.mcpServerStart': 'Start',
   'agents.mcpServerStop': 'Stop',

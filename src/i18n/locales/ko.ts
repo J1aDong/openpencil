@@ -313,6 +313,8 @@ const ko: TranslationKeys = {
   'agents.opencodeDesc': '75개 이상의 LLM 제공자',
   'agents.copilot': 'GitHub Copilot',
   'agents.copilotDesc': 'GitHub Copilot 모델',
+  'agents.iflow': 'iFlow CLI',
+  'agents.iflowDesc': 'iFlow AI 모델',
   'agents.mcpServer': 'MCP 서버',
   'agents.mcpServerStart': '시작',
   'agents.mcpServerStop': '정지',
